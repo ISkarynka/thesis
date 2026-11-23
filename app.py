@@ -1,515 +1,294 @@
-"""
-CredSupervise: FinTech XAI Supervisory & Recourse Platform
-MSc Computer Science (FinTech) Thesis & Lab 2 Artifact | Eotvos Lorand University (ELTE)
-Regulatory Standards: EU AI Act (Art. 13, 14, 86), GDPR (Art. 15, 22), CCD2 (Art. 18(8))
-CJEU Case Law: C-634/21 (SCHUFA) & C-203/22 (Dun & Bradstreet)
-"""
+"""CredSupervise thesis dashboard and illustrative loan scenarios."""
 
-import streamlit as st
+from pathlib import Path
+
 import pandas as pd
-import numpy as np
-import plotly.graph_objects as go
 import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
 
-# -----------------------------------------------------------------------------
-# 1. PAGE CONFIGURATION & INSTITUTIONAL THEME
-# -----------------------------------------------------------------------------
+
 st.set_page_config(
-    page_title="CredSupervise | FinTech Supervisory Portal",
+    page_title="CredSupervise | FinTech Research Dashboard",
     page_icon="🏛️",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
 )
 
-# Custom Institutional CSS Styling (Dark Slate / RegTech aesthetic)
-st.markdown("""
-<style>
-    /* Global Container Adjustments */
-    .main .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 2rem;
-        max-width: 96%;
-    }
-    
-    /* Institutional Metric Cards */
-    div[data-testid="stMetricValue"] {
-        font-size: 1.6rem;
-        font-weight: 700;
-        color: #0f172a;
-    }
-    div[data-testid="stMetricLabel"] {
-        font-size: 0.82rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #64748b;
-    }
-    
-    /* Custom Card Containers */
-    .regtech-card {
-        background-color: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 10px;
-        padding: 1.25rem;
-        margin-bottom: 1rem;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-    }
-</style>
-""", unsafe_allow_html=True)
-
-# -----------------------------------------------------------------------------
-# 2. CORE PORTFOLIO & RECOURSE DATA ENGINE
-# -----------------------------------------------------------------------------
-SAMPLE_LOANS = {
-    "CASE #668-R (Target Rejection)": {
-        "id": "CASE-668-R",
-        "state": "IL",
-        "fico": 668,
-        "dti": 46,
-        "cltv": 95,
-        "ltv": 95,
-        "upb": 380000,
-        "rate": 6.875,
-        "borrowers": 1,
-        "purpose": "Purchase",
-        "base_pd": 20.89,
-        "status": "SUPERVISOR_ESCALATED"
-    },
-    "F23Q10000001 (Prime Low-Risk)": {
-        "id": "F23Q10000001",
-        "state": "FL",
-        "fico": 794,
-        "dti": 38,
-        "cltv": 80,
-        "ltv": 80,
-        "upb": 104000,
-        "rate": 6.500,
-        "borrowers": 1,
-        "purpose": "Purchase",
-        "base_pd": 1.42,
-        "status": "AUTO_APPROVE"
-    },
-    "F23Q10000304 (Threshold Borderline)": {
-        "id": "F23Q10000304",
-        "state": "IL",
-        "fico": 754,
-        "dti": 47,
-        "cltv": 97,
-        "ltv": 97,
-        "upb": 113000,
-        "rate": 6.000,
-        "borrowers": 1,
-        "purpose": "Purchase",
-        "base_pd": 5.79,
-        "status": "BORDERLINE_REVIEW"
-    },
-    "F23Q10000428 (Subprime High-Risk)": {
-        "id": "F23Q10000428",
-        "state": "IL",
-        "fico": 681,
-        "dti": 49,
-        "cltv": 94,
-        "ltv": 94,
-        "upb": 128000,
-        "rate": 6.500,
-        "borrowers": 1,
-        "purpose": "Purchase",
-        "base_pd": 18.40,
-        "status": "SUPERVISOR_ESCALATED"
-    }
+DATA_DIR = Path(__file__).resolve().parent / "data"
+FEATURE_SETS = {
+    "full": "Full feature set",
+    "without_fico": "Without Classic FICO",
+    "without_fico_and_selected_proxies": "Without Classic FICO and selected proxies",
 }
+METHOD_COLORS = {
+    "TreeSHAP": "#0284c7",
+    "LIME": "#ea580c",
+    "Random": "#64748b",
+}
+DEMO_CASES = {
+    "DEMO-668": {
+        "label": "Restructuring example",
+        "state": "IL", "fico": 668, "dti": 46, "cltv": 95,
+        "upb": 380000, "borrowers": 1, "base_pd": 20.89,
+    },
+    "DEMO-PRIME": {
+        "label": "Low-risk example",
+        "state": "FL", "fico": 794, "dti": 38, "cltv": 80,
+        "upb": 104000, "borrowers": 1, "base_pd": 1.42,
+    },
+    "DEMO-BORDERLINE": {
+        "label": "Near-threshold example",
+        "state": "IL", "fico": 754, "dti": 47, "cltv": 97,
+        "upb": 113000, "borrowers": 1, "base_pd": 5.79,
+    },
+    "DEMO-HIGH-RISK": {
+        "label": "High-risk example",
+        "state": "IL", "fico": 681, "dti": 49, "cltv": 94,
+        "upb": 128000, "borrowers": 1, "base_pd": 18.40,
+    },
+}
+DEMO_THRESHOLD = 5.85
 
-CUTOFF_THRESHOLD_PD = 5.85  # Empirical 90th percentile risk threshold (Basel III / EBA)
 
-# -----------------------------------------------------------------------------
-# 3. SIDEBAR CONTROLS & RECOURSE PARAMETERS
-# -----------------------------------------------------------------------------
+def set_demo_inputs(dti, cltv, borrowers):
+    st.session_state.update(
+        demo_dti=dti, demo_cltv=cltv, demo_borrowers=borrowers,
+    )
+
+
+def reset_demo():
+    case = DEMO_CASES[st.session_state["demo_case"]]
+    set_demo_inputs(case["dti"], case["cltv"], case["borrowers"])
+
+
+try:
+    model_metrics = pd.read_csv(DATA_DIR / "freddie_model_metrics.csv")
+    xai_summary = pd.read_csv(DATA_DIR / "freddie_xai_summary.csv")
+    deletion_curves = pd.read_csv(DATA_DIR / "freddie_deletion_curves.csv")
+    shap_importance = pd.read_csv(DATA_DIR / "freddie_shap_importance.csv")
+except (OSError, pd.errors.ParserError, pd.errors.EmptyDataError):
+    st.error("The Freddie Mac result files are unavailable. Run thesis2.ipynb to regenerate the CSV files in data/.")
+    st.stop()
+
+
 with st.sidebar:
-    st.markdown("### 🏛️ CredSupervise System")
-    st.caption("AI Model Risk & Supervisory Governance")
-    st.markdown("---")
-    
-    st.markdown("#### 1. Portfolio Selection")
-    active_portfolio = st.selectbox(
-        "Active Lending Pipeline",
-        ["Freddie Mac 2023-2026 (N = 49,791)", "FICO HELOC Benchmark (N = 9,283)"],
-        index=0
+    st.header("Freddie Mac experiment")
+    feature_set = st.selectbox(
+        "Feature set", list(FEATURE_SETS), format_func=FEATURE_SETS.get, key="feature_set",
     )
-    
-    st.markdown("#### 2. Select Underwriting File")
-    selected_loan_key = st.selectbox(
-        "Applicant File / Case ID",
-        list(SAMPLE_LOANS.keys()),
-        index=0
-    )
-    loan_data = SAMPLE_LOANS[selected_loan_key]
-    
-    st.markdown("---")
-    st.markdown("#### 3. What-If Deal Restructuring")
-    st.markdown(f"**Classic_FICO Bureau Score:** `{loan_data['fico']}` *(Locked / Immutable)*")
-    
-    # State management for sliders
-    if "curr_dti" not in st.session_state:
-        st.session_state["curr_dti"] = int(loan_data['dti'])
-    if "curr_cltv" not in st.session_state:
-        st.session_state["curr_cltv"] = int(loan_data['cltv'])
-    if "curr_borrowers" not in st.session_state:
-        st.session_state["curr_borrowers"] = int(loan_data['borrowers'])
+    st.divider()
 
-    slider_dti = st.slider(
-        "Original_DTI (Debt-to-Income, %)",
-        min_value=15,
-        max_value=50,
-        value=st.session_state["curr_dti"],
-        step=1,
-        help="Permissible range: 15% to 50%. Median in cohort = 40.0%."
+    st.header("Demo scenario")
+    case_id = st.selectbox(
+        "Example loan", list(DEMO_CASES), key="demo_case", on_change=reset_demo,
+        format_func=lambda case_id: DEMO_CASES[case_id]["label"],
     )
-    st.session_state["curr_dti"] = slider_dti
-    
-    slider_cltv = st.slider(
-        "Original_CLTV (Combined Loan-to-Value, %)",
-        min_value=40,
-        max_value=100,
-        value=st.session_state["curr_cltv"],
-        step=1,
-        help="Values > 80% require Private Mortgage Insurance (MI_Pct)."
-    )
-    st.session_state["curr_cltv"] = slider_cltv
-    
+    loan_data = DEMO_CASES[case_id]
+    st.caption(f"Example bureau score {loan_data['fico']}")
+    if "demo_dti" not in st.session_state:
+        reset_demo()
+
+    slider_dti = st.slider("Debt-to-income (DTI, %)", 15, 50, key="demo_dti")
+    slider_cltv = st.slider("Combined loan-to-value (CLTV, %)", 40, 100, key="demo_cltv")
     select_borrowers = st.radio(
-        "Co-Borrower Structure",
-        options=[1, 2],
-        index=0 if st.session_state["curr_borrowers"] == 1 else 1,
-        format_func=lambda x: "Single Applicant (Mean Default: 3.11%)" if x == 1 else "Joint Co-Borrowers (Mean Default: 1.45%)"
+        "Borrowers", [1, 2], key="demo_borrowers", horizontal=True,
+        format_func=lambda count: "Single applicant" if count == 1 else "Two borrowers",
     )
-    st.session_state["curr_borrowers"] = select_borrowers
-    
-    col_reset, col_opt = st.columns(2)
-    with col_opt:
-        if st.button("Optimal Recourse", use_container_width=True, type="primary"):
-            st.session_state["curr_dti"] = 35
-            st.session_state["curr_cltv"] = 80
-            st.session_state["curr_borrowers"] = 2
-            st.rerun()
-    with col_reset:
-        if st.button("Reset File", use_container_width=True):
-            st.session_state["curr_dti"] = int(loan_data['dti'])
-            st.session_state["curr_cltv"] = int(loan_data['cltv'])
-            st.session_state["curr_borrowers"] = int(loan_data['borrowers'])
-            st.rerun()
+    reset_col, preset_col = st.columns(2)
+    reset_col.button("Reset", key="demo_reset", on_click=reset_demo)
+    preset_col.button(
+        "Apply example changes", key="demo_preset", on_click=set_demo_inputs, args=(35, 80, 2),
+    )
 
-# Sensitivity Calibrated Empirical GBDT Response Surface
-dti_delta = loan_data['dti'] - slider_dti
-cltv_delta = loan_data['cltv'] - slider_cltv
 
-pd_after_dti = max(0.8, loan_data['base_pd'] - dti_delta * 0.6945)
+dti_delta = loan_data["dti"] - slider_dti
+cltv_delta = loan_data["cltv"] - slider_cltv
+pd_after_dti = max(0.8, loan_data["base_pd"] - dti_delta * 0.6945)
 pd_after_cltv = max(0.6, pd_after_dti - cltv_delta * 0.234)
 simulated_final_pd = pd_after_cltv * (0.4774 if select_borrowers == 2 else 1.0)
-decision_approved = simulated_final_pd <= CUTOFF_THRESHOLD_PD
+within_demo_threshold = simulated_final_pd <= DEMO_THRESHOLD
+demo_outcome = "At or below the demo threshold" if within_demo_threshold else "Above the demo threshold"
 
-# -----------------------------------------------------------------------------
-# 4. TOP METRICS & HEADER DISPLAY
-# -----------------------------------------------------------------------------
-header_col1, header_col2, header_col3, header_col4 = st.columns([3, 1.2, 1.2, 1.2])
+st.title("CredSupervise")
+st.caption("Freddie Mac model evaluation and illustrative what-if scenarios")
 
-with header_col1:
-    st.title("CredSupervise | Supervisory Terminal")
-    st.caption("Dual-Tier Explainable Credit Underwriting & Model Audit Infrastructure | ELTE FinTech")
-
-with header_col2:
-    st.metric(label="Risk Threshold (Cut-Off)", value=f"{CUTOFF_THRESHOLD_PD:.2f}%", delta="Basel III / EBA")
-
-with header_col3:
-    st.metric(
-        label="Initial File Risk (PD)",
-        value=f"{loan_data['base_pd']:.2f}%",
-        delta="Pre-Recourse",
-        delta_color="inverse"
-    )
-
-with header_col4:
-    delta_risk = simulated_final_pd - loan_data['base_pd']
-    st.metric(
-        label="Simulated File Risk (PD)",
-        value=f"{simulated_final_pd:.2f}%",
-        delta=f"{delta_risk:.2f}%",
-        delta_color="inverse"
-    )
-
-st.markdown("---")
-
-# -----------------------------------------------------------------------------
-# 5. MULTI-MODULE INTERFACE (TABS)
-# -----------------------------------------------------------------------------
-tab_triage, tab_recourse, tab_hydra, tab_reliability, tab_adverse = st.tabs([
-    "📋 1. Supervisory Triage Queue",
-    "📈 2. Actionable Recourse Simulator",
-    "🛡️ 3. 'Proxy Hydra' Legal Regime Lab",
-    "⚖️ 4. XAI Reliability Gatekeeper (SHAP vs. LIME)",
-    "📜 5. Verified Adverse Action Notice"
+tab_triage, tab_recourse, tab_models, tab_xai, tab_report = st.tabs([
+    "Demo queue", "Demo simulator", "Model results", "SHAP vs. LIME", "Demo report",
 ])
 
-# -----------------------------------------------------------------------------
-# TAB 1: SUPERVISORY TRIAGE QUEUE
-# -----------------------------------------------------------------------------
 with tab_triage:
-    st.subheader("Incoming Loan Applications & Regulatory Risk Gating")
-    st.markdown("""
-    Under **EU AI Act Art. 14 (Human Oversight)** and **GDPR Art. 22**, automated scoring models cannot issue 
-    uncontested adverse determinations on borderline or complex cases. The triage queue splits loans into automated and supervisory desks.
-    """)
-    
+    st.subheader("Illustrative loan scenarios")
+    st.caption("These example values demonstrate the interface and the simulator's threshold rule.")
     triage_data = [
-        {"Case ID": "F23Q10000001", "FICO": 794, "DTI (%)": 38, "CLTV (%)": 80, "Loan Amount": "$104,000", "State": "FL", "Predicted PD": "1.42%", "Status": "AUTO-APPROVED", "Action": "Passed automated threshold"},
-        {"Case ID": "F23Q10000015", "FICO": 651, "DTI (%)": 14, "CLTV (%)": 44, "Loan Amount": "$45,000", "State": "IL", "Predicted PD": "3.10%", "Status": "AUTO-APPROVED", "Action": "Passed automated threshold"},
-        {"Case ID": "F23Q10000304", "FICO": 754, "DTI (%)": 47, "CLTV (%)": 97, "Loan Amount": "$113,000", "State": "IL", "Predicted PD": "5.79%", "Status": "BORDERLINE REVIEW", "Action": "Near 5.85% threshold, requires audit"},
-        {"Case ID": "F23Q10000428", "FICO": 681, "DTI (%)": 49, "CLTV (%)": 94, "Loan Amount": "$128,000", "State": "IL", "Predicted PD": "18.40%", "Status": "SUPERVISOR ESCALATED", "Action": "High DTI & CLTV, model conflict"},
-        {"Case ID": "CASE-668-R", "FICO": 668, "DTI (%)": 46, "CLTV (%)": 95, "Loan Amount": "$380,000", "State": "IL", "Predicted PD": "20.89%", "Status": "SUPERVISOR ESCALATED", "Action": "Target benchmark case for recourse"}
+        {
+            "Case": demo_id, "Scenario": case["label"], "FICO": case["fico"],
+            "DTI (%)": case["dti"], "CLTV (%)": case["cltv"], "Loan amount": f"${case['upb']:,}",
+            "State": case["state"], "Illustrative base PD": f"{case['base_pd']:.2f}%",
+            "Threshold check": "At or below" if case["base_pd"] <= DEMO_THRESHOLD else "Above",
+        }
+        for demo_id, case in DEMO_CASES.items()
     ]
-    st.dataframe(pd.DataFrame(triage_data), use_container_width=True)
-    
-    col_t1, col_t2 = st.columns(2)
-    with col_t1:
-        st.info("💡 **Supervisory Policy 1:** Files with PD between 4.5% and 7.0% trigger mandatory XAI Stability Verification.")
-    with col_t2:
-        st.warning("⚠️ **Supervisory Policy 2:** External bureau scores (Classic_FICO) cannot be cited as sole reasons for adverse action (CJEU C-634/21).")
+    st.dataframe(pd.DataFrame(triage_data), hide_index=True)
 
-# -----------------------------------------------------------------------------
-# TAB 2: ACTIONABLE RECOURSE SIMULATOR (WHAT-IF)
-# -----------------------------------------------------------------------------
 with tab_recourse:
-    st.subheader("Step-by-Step Deal Structuring Simulation (Fixed FICO Bureau Score)")
-    st.markdown(f"""
-    Demonstrating how a rejected loan profile (`Classic_FICO = {loan_data['fico']}`) achieves credit approval through 
-    governed restructuring of **actionable transaction fundamentals** without altering past credit bureau history.
-    """)
-    
-    col_bridge, col_details = st.columns([3, 2])
-    
-    with col_bridge:
-        bridge_labels = [
-            "1. Baseline File",
-            "2. DTI Adjustment",
-            "3. CLTV Adjustment",
-            "4. Co-Borrower Inclusion",
-            "Final Simulated PD"
-        ]
-        
-        dti_impact = pd_after_dti - loan_data['base_pd']
-        cltv_impact = pd_after_cltv - pd_after_dti
-        borrower_impact = simulated_final_pd - pd_after_cltv
-        
-        fig_waterfall = go.Figure(go.Waterfall(
-            name="Recourse Path",
-            orientation="v",
-            measure=["absolute", "relative", "relative", "relative", "total"],
-            x=bridge_labels,
-            textposition="outside",
-            text=[f"{loan_data['base_pd']:.2f}%", f"{dti_impact:.2f}%", f"{cltv_impact:.2f}%", f"{borrower_impact:.2f}%", f"{simulated_final_pd:.2f}%"],
-            y=[loan_data['base_pd'], dti_impact, cltv_impact, borrower_impact, simulated_final_pd],
-            connector={"line": {"color": "#64748b"}},
-            decreasing={"marker": {"color": "#16a34a"}},
-            increasing={"marker": {"color": "#dc2626"}},
-            totals={"marker": {"color": "#2563eb" if decision_approved else "#dc2626"}}
-        ))
-        
-        fig_waterfall.add_hline(
-            y=CUTOFF_THRESHOLD_PD,
-            line_dash="dash",
-            line_color="#dc2626",
-            annotation_text=f"Approval Threshold: {CUTOFF_THRESHOLD_PD:.2f}%",
-            annotation_position="top right"
-        )
-        
-        fig_waterfall.update_layout(
-            title="Waterfall Decomposition of Recourse Steps to Credit Approval",
-            yaxis_title="Predicted Default Probability (PD %)",
-            template="plotly_white",
-            height=420,
-            margin=dict(l=20, r=20, t=50, b=20)
-        )
-        st.plotly_chart(fig_waterfall, use_container_width=True)
-    
-    with col_details:
-        st.markdown("#### Supervisory Action Card")
-        if decision_approved:
-            st.success(f"### ✅ APPROVED — Simulated PD: {simulated_final_pd:.2f}% (≤ {CUTOFF_THRESHOLD_PD:.2f}%)")
-            st.markdown(f"""
-            - **Risk Reduction Achieved:** `{(loan_data['base_pd'] - simulated_final_pd):.2f} percentage points` (a `{(loan_data['base_pd'] / simulated_final_pd):.2f}x` reduction).
-            - **Bureau Integrity:** Bureau FICO score remained unchanged at **{loan_data['fico']}**.
-            - **Primary Action Levers Applied:**
-              1. **Debt-to-Income:** Reduced from `{loan_data['dti']}%` to `{slider_dti}%`.
-              2. **Equity Collateral (CLTV):** Reduced from `{loan_data['cltv']}%` to `{slider_cltv}%`.
-              3. **Co-Borrower Underwriting:** Adjusted to `{select_borrowers} borrower(s)`.
-            """)
-        else:
-            st.error(f"### ❌ REJECTED — Simulated PD: {simulated_final_pd:.2f}% (> {CUTOFF_THRESHOLD_PD:.2f}%)")
-            st.markdown(f"""
-            - **Deficit to Approval:** Current PD is `{simulated_final_pd - CUTOFF_THRESHOLD_PD:.2f} pp` above the approval threshold.
-            - **Recommendation:** Click **'Optimal Recourse'** in sidebar to simulate DTI 35%, CLTV 80%, and co-borrower inclusion.
-            """)
-
-# -----------------------------------------------------------------------------
-# TAB 3: PROXY HYDRA LEGAL REGIME LAB
-# -----------------------------------------------------------------------------
-with tab_hydra:
-    st.subheader("The 'Proxy Hydra' Effect & CJEU Legal Regime Compliance")
-    st.markdown("""
-    Evaluating feature importance migration across 3 regulatory regimes. When the external bureau score (`Classic_FICO`) 
-    is ablated per *SCHUFA (C-634/21)*, models shift explanatory weight into endogenous bank pricing proxies (`Rate_Spread`, `MI_Pct`).
-    """)
-    
-    regime_mode = st.radio(
-        "Select Legal Ablation Regime:",
-        ["Regime 1: Full Box (FICO + Bank Proxies + Fundamentals)",
-         "Regime 2: Post-SCHUFA (Ablate FICO — 'Proxy Hydra' Active)",
-         "Regime 3: Post-Dun & Bradstreet C-203/22 (Pure Actionable Fundamentals)"],
-        horizontal=True
+    st.subheader(loan_data["label"])
+    st.info("This demo uses preset inputs and an illustrative formula to show how the scenario changes.")
+    metric_threshold, metric_base, metric_sim = st.columns(3)
+    metric_threshold.metric("Demo threshold", f"{DEMO_THRESHOLD:.2f}%")
+    metric_base.metric("Illustrative base PD", f"{loan_data['base_pd']:.2f}%")
+    metric_sim.metric(
+        "Simulated PD", f"{simulated_final_pd:.2f}%",
+        delta=f"{simulated_final_pd - loan_data['base_pd']:+.2f} pp", delta_color="off",
     )
-    
-    col_h1, col_h2 = st.columns([3, 2])
-    
-    if "Regime 1" in regime_mode:
-        data_shares = {"Feature": ["Classic_FICO (Bureau)", "Num_Borrowers", "Original_DTI", "Original_CLTV", "Original_UPB", "Interest_Rate (Proxy)", "Purpose_CashOut", "Original_LTV"],
-                       "Share": [30.78, 17.06, 10.90, 10.74, 5.48, 5.18, 4.74, 4.60],
-                       "Category": ["Opaque Bureau", "Actionable", "Actionable", "Actionable", "Actionable", "Bank Proxy", "Actionable", "Actionable"]}
-        reg_title = "Regime 1: Full Box Model (37.76% Opaque / Proxy Weight)"
-        auc_info = "GBDT ROC-AUC = 0.8222 | LR ROC-AUC = 0.8228 | Brier = 0.0222"
-    elif "Regime 2" in regime_mode:
-        data_shares = {"Feature": ["Original_CLTV", "Original_DTI", "Num_Borrowers", "Rate_Spread (Proxy)", "Purpose_CashOut", "Original_LTV", "Interest_Rate (Proxy)", "Original_UPB"],
-                       "Share": [15.91, 15.79, 15.48, 9.88, 8.62, 7.08, 6.93, 6.74],
-                       "Category": ["Actionable", "Actionable", "Actionable", "Bank Proxy", "Actionable", "Actionable", "Bank Proxy", "Actionable"]}
-        reg_title = "Regime 2: Post-SCHUFA ('Proxy Hydra' — Bank Proxies Surge to 20.12%)"
-        auc_info = "GBDT ROC-AUC = 0.7356 | LR ROC-AUC = 0.7251 | Brier = 0.0228"
-    else:
-        data_shares = {"Feature": ["Original_DTI", "Original_CLTV", "Num_Borrowers", "Purpose_CashOut", "Original_UPB", "Original_LTV", "Occupancy_Investment", "First_Time_Homebuyer"],
-                       "Share": [19.83, 19.36, 18.89, 11.38, 9.27, 8.26, 3.93, 2.09],
-                       "Category": ["Actionable", "Actionable", "Actionable", "Actionable", "Actionable", "Actionable", "Actionable", "Actionable"]}
-        reg_title = "Regime 3: Post-C-203/22 (100.0% Actionable Borrower & Deal Fundamentals)"
-        auc_info = "GBDT ROC-AUC = 0.7320 | LR ROC-AUC = 0.7124 (+1.96 pp GBDT advantage)"
-    
-    with col_h1:
-        df_plot = pd.DataFrame(data_shares)
-        fig_hydra = px.bar(
-            df_plot,
-            x="Share",
-            y="Feature",
-            orientation="h",
-            color="Category",
-            color_discrete_map={"Opaque Bureau": "#dc2626", "Bank Proxy": "#d97706", "Actionable": "#0284c7"},
-            title=reg_title,
-            text="Share"
-        )
-        fig_hydra.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
-        fig_hydra.update_layout(yaxis=dict(autorange="reversed"), template="plotly_white", height=380)
-        st.plotly_chart(fig_hydra, use_container_width=True)
-    
-    with col_h2:
-        st.markdown("#### Model Performance Metrics")
-        st.info(f"**Discrimination & Calibration:**\n`{auc_info}`")
-        st.markdown("""
-        **Key Empirical Takeaways for EU Regulators:**
-        - **In Regime 1**, `Classic_FICO` alone absorbs **30.78%** of model explanations.
-        - **In Regime 2**, removing FICO causes the bank's own rate spread and mortgage insurance to jump from **6.98% to 20.12%**.
-        - **In Regime 3**, total explainability is restored to verifiable applicant levers, fulfilling CJEU *Dun & Bradstreet (C-203/22)*.
-        """)
 
-# -----------------------------------------------------------------------------
-# TAB 4: XAI RELIABILITY GATEKEEPER (SHAP VS. LIME)
-# -----------------------------------------------------------------------------
-with tab_reliability:
-    st.subheader("Model Explanation Verification & Disagreement Audit")
-    
-    st.error("""
-    🚫 **COMPLIANCE ALERT: LIME SURROGATE DISQUALIFIED FOR OFFICIAL ADVERSE ACTION**  
-    Internal Repeatability Score: **VSI = 66.22%** (Threshold ≥ 80.00%). Local surrogate fidelity R² = 0.3650.  
-    **Enforced Solution:** Deterministic TreeSHAP (VSI = 100.00%, Local Accuracy Error ε < 10⁻¹⁵).
-    """)
-    
-    col_rel1, col_rel2 = st.columns([3, 2])
-    
-    with col_rel1:
-        k_steps = list(range(1, 11))
-        shap_curve = [0.0402, 0.0415, 0.0435, 0.0448, 0.0458, 0.0465, 0.0469, 0.0471, 0.0472, 0.0472]
-        lime_curve = [0.0278, 0.0384, 0.0418, 0.0435, 0.0443, 0.0445, 0.0443, 0.0446, 0.0447, 0.0447]
-        rand_curve = [0.0048, 0.0104, 0.0152, 0.0180, 0.0234, 0.0242, 0.0260, 0.0270, 0.0302, 0.0322]
-        
-        fig_faith = go.Figure()
-        fig_faith.add_trace(go.Scatter(x=k_steps, y=shap_curve, mode='lines+markers', name='TreeSHAP (Exact Engine)', line=dict(color='#0284c7', width=2.5)))
-        fig_faith.add_trace(go.Scatter(x=k_steps, y=lime_curve, mode='lines+markers', name='LIME (Linear Surrogate)', line=dict(color='#ea580c', width=2.5)))
-        fig_faith.add_trace(go.Scatter(x=k_steps, y=rand_curve, mode='lines+markers', name='Random Baseline', line=dict(color='#94a3b8', width=1.5, dash='dash')))
-        
-        fig_faith.update_layout(
-            title="Faithfulness Evaluation: Incremental Feature Deletion Curve",
-            xaxis_title="Top-k Important Features Masked to Baseline Median",
-            yaxis_title="Mean Absolute Shift in Predicted PD",
-            template="plotly_white",
-            height=380
-        )
-        st.plotly_chart(fig_faith, use_container_width=True)
-    
-    with col_rel2:
-        st.markdown("#### Dual-Portfolio Audit Benchmark")
-        bench_df = pd.DataFrame({
-            "Audit Metric": [
-                "Local Surrogate Fidelity (R²)",
-                "Internal Repeatability (VSI %)",
-                "Cross-Method Agreement (Top-5)",
-                "Rank Correlation (Spearman ρ)",
-                "External Bootstrap Variance (SRA)",
-                "Execution Latency per File"
-            ],
-            "TreeSHAP Engine": ["1.0000 (Exact)", "100.00% (Deterministic)", "Reference Standard", "Reference Standard", "9.03 (Robust)", "0.85 ms (Real-Time)"],
-            "LIME Surrogate": ["0.3650 (Poor)", "66.22% (Fails >80%)", "57.60% (High Disagreement)", "0.5800", "28.92 (3.2x Unstable)", "32.40 ms (Slow)"]
-        })
-        st.table(bench_df)
+    dti_impact = pd_after_dti - loan_data["base_pd"]
+    cltv_impact = pd_after_cltv - pd_after_dti
+    borrower_impact = simulated_final_pd - pd_after_cltv
+    waterfall = go.Figure(go.Waterfall(
+        orientation="v",
+        measure=["absolute", "relative", "relative", "relative", "total"],
+        x=["Demo baseline", "DTI adjustment", "CLTV adjustment", "Borrower count", "Simulated PD"],
+        textposition="outside",
+        text=[
+            f"{loan_data['base_pd']:.2f}%", f"{dti_impact:+.2f} pp",
+            f"{cltv_impact:+.2f} pp", f"{borrower_impact:+.2f} pp", f"{simulated_final_pd:.2f}%",
+        ],
+        y=[loan_data["base_pd"], dti_impact, cltv_impact, borrower_impact, simulated_final_pd],
+        connector={"line": {"color": "#64748b"}},
+        decreasing={"marker": {"color": "#16a34a"}},
+        increasing={"marker": {"color": "#dc2626"}},
+        totals={"marker": {"color": "#2563eb"}},
+    ))
+    waterfall.add_hline(
+        y=DEMO_THRESHOLD, line_dash="dash", line_color="#dc2626",
+        annotation_text=f"Demo threshold {DEMO_THRESHOLD:.2f}%", annotation_position="top right",
+    )
+    waterfall.update_layout(
+        yaxis_title="Illustrative probability of default (%)", template="plotly_white",
+        height=420, margin=dict(l=20, r=20, t=40, b=20),
+    )
+    st.plotly_chart(waterfall, key="demo_waterfall")
+    st.markdown(f"**Demo outcome** · {demo_outcome}")
 
-# -----------------------------------------------------------------------------
-# TAB 5: ADVERSE ACTION NOTICE
-# -----------------------------------------------------------------------------
-with tab_adverse:
-    st.subheader("Official Adverse Action Notice & Borrower Recourse Letter")
-    st.caption("Standardized disclosure conforming to EU AI Act Art. 86, GDPR Art. 15/22, and CCD2 Art. 18")
-    
-    notice_text = f"""========================================================================================
-MODEL RISK SUPERVISORY AUDIT & ADVERSE ACTION NOTIFICATION
-EÖTVÖS LORÁND UNIVERSITY (ELTE) FINTECH PILOT | REGULATION (EU) 2024/1689
-========================================================================================
+with tab_models:
+    st.subheader(FEATURE_SETS[feature_set])
+    scores = model_metrics.loc[model_metrics["feature_set"] == feature_set]
+    st.dataframe(
+        scores[["model", "roc_auc", "brier", "n_test"]],
+        column_config={
+            "model": "Model",
+            "roc_auc": st.column_config.NumberColumn("ROC-AUC", format="%.4f"),
+            "brier": st.column_config.NumberColumn("Brier score", format="%.4f"),
+            "n_test": st.column_config.NumberColumn("Test loans", format="%d"),
+        },
+        hide_index=True,
+    )
 
-APPLICATION REFERENCE : {loan_data['id']}
-DATE EVALUATED        : November 3, 2026
-PORTFOLIO BENCHMARK   : Freddie Mac Single-Family Modern Cohort (N = 49,791)
-ASSESSMENT OUTCOME    : {'APPROVED' if decision_approved else 'REJECTED (SUBJECT TO RECOURSE)'}
-EVALUATED DEFAULT PD  : {simulated_final_pd:.2f}% (Regulatory Cut-off Threshold: {CUTOFF_THRESHOLD_PD:.2f}%)
+    importance = shap_importance.loc[shap_importance["feature_set"] == feature_set]
+    top_features = importance.nlargest(10, "importance_pct").sort_values("importance_pct")
+    bar = px.bar(
+        top_features, x="importance_pct", y="feature", orientation="h",
+        title="Top XGBoost features by TreeSHAP importance",
+        labels={"importance_pct": "Share of total mean absolute attribution (%)", "feature": "Feature"},
+        template="plotly_white",
+    )
+    bar.update_traces(marker_color="#0284c7")
+    bar.update_layout(height=400, margin=dict(l=20, r=20, t=45, b=20))
+    st.plotly_chart(bar, key="model_importance")
 
-1. STATEMENT OF PRINCIPAL RISK FACTORS (VERIFIED TREESHAP ENGINE):
-----------------------------------------------------------------------------------------
-Under CJEU Judgments C-634/21 and C-203/22, third-party bureau black-box scores and 
-lender-imposed interest rate spreads have been ablated to provide verifiable reasons:
-  - Factor 1: Current Debt-to-Income (DTI) ratio evaluated at {slider_dti}% (Cohort median: 40%).
-  - Factor 2: Combined Loan-to-Value (CLTV) evaluated at {slider_cltv}% (Collateral threshold: 80%).
-  - Factor 3: Co-Borrower underwriting status: {select_borrowers} borrower(s) evaluated.
+with tab_xai:
+    panel = st.selectbox(
+        "Evaluation panel", ["Random", "Near 90th percentile"], key="evaluation_panel",
+        format_func={
+            "Random": "Random test loans",
+            "Near 90th percentile": "Near the full model's 90th percentile of predicted risk",
+        }.get,
+    )
+    summary = xai_summary.loc[
+        (xai_summary["feature_set"] == feature_set) & (xai_summary["panel"] == panel)
+    ].iloc[0]
+    curve = deletion_curves.loc[
+        (deletion_curves["feature_set"] == feature_set) & (deletion_curves["panel"] == panel)
+    ].sort_values("n_groups")
+    st.caption(
+        f"{summary['n_loans']:,} held-out loans. Groups are replaced with values from "
+        "training loans in the same origination quarter."
+    )
+    deletion = px.line(
+        curve, x="n_groups", y="mean_shift_pp", color="method", markers=True,
+        category_orders={"method": list(METHOD_COLORS)}, color_discrete_map=METHOD_COLORS,
+        labels={
+            "n_groups": "Top feature groups replaced",
+            "mean_shift_pp": "Mean absolute change in predicted PD (pp)",
+            "method": "Ranking",
+        },
+        title="Deletion experiment", template="plotly_white",
+    )
+    deletion.update_xaxes(dtick=1)
+    deletion.update_layout(height=400, margin=dict(l=20, r=20, t=45, b=20))
+    st.plotly_chart(deletion, key="xai_deletion")
 
-2. ACTIONABLE BORROWER RECOURSE PLAN (RIGHT TO REMEDIATION):
-----------------------------------------------------------------------------------------
-To reverse this determination and achieve formal credit approval, the applicant has 
-the verified right to restructure transaction terms according to the following benchmarks:
-  - Step A: Lower aggregate monthly debt obligations to reach DTI <= 35.0%.
-  - Step B: Adjust equity participation to lower CLTV to <= 80.0% (eliminates mortgage insurance).
-  - Step C: Add a creditworthy co-borrower / spouse to access dual-underwriting risk mitigation.
+    xai_comparison = pd.DataFrame({
+        "Metric": [
+            "Mean shift after 5 groups (pp)",
+            "Top-five repeatability on the same input (%)",
+            "Top-five overlap for DTI ±1 pp (%)",
+            "Top-five overlap after refitting (%)",
+        ],
+        "TreeSHAP": [
+            summary["tree_shap_shift_pp"], summary["tree_shap_repeat_pct"],
+            summary["tree_shap_dti_pct"], summary["tree_shap_refit_pct"],
+        ],
+        "LIME": [
+            summary["lime_shift_pp"], summary["lime_repeat_pct"],
+            summary["lime_dti_pct"], summary["lime_refit_pct"],
+        ],
+    })
+    st.dataframe(
+        xai_comparison,
+        column_config={
+            "TreeSHAP": st.column_config.NumberColumn(format="%.3f"),
+            "LIME": st.column_config.NumberColumn(format="%.3f"),
+        },
+        hide_index=True,
+    )
+    st.caption(
+        f"For five groups the random ranking shifted PD by {summary['random_shift_pp']:.3f} pp. "
+        f"The TreeSHAP minus LIME difference was {summary['shap_minus_lime_pp']:+.3f} pp "
+        f"(paired 95% CI {summary['ci_lower_pp']:+.3f} to {summary['ci_upper_pp']:+.3f} pp)."
+    )
+    st.caption(
+        f"Top-five agreement between methods was {summary['between_method_overlap_pct']:.2f}%. "
+        f"The LIME surrogate R² was {summary['lime_local_r2']:.3f}."
+    )
+    st.caption(
+        f"The refit row uses {summary['refit_n_loans']:,} random test loans and "
+        f"{summary['refit_n_runs']} bootstrap refits for each feature set."
+    )
 
-3. HUMAN OVERSIGHT & CONTESTABILITY DISCLOSURE (EU AI ACT ART. 14 & GDPR ART. 22):
-----------------------------------------------------------------------------------------
-This automated scoring assessment was reviewed under supervisory oversight by the 
-Supervisory Risk Analytics Desk. You maintain the legal right to request a complete human 
-review and contest these findings by contacting the Model Risk Governance Committee.
-========================================================================================
+with tab_report:
+    st.subheader("Illustrative scenario report")
+    notice_text = f"""CRED SUPERVISE ILLUSTRATIVE SCENARIO REPORT
+
+Example case {case_id}
+Scenario {loan_data['label']}
+
+Baseline illustrative PD {loan_data['base_pd']:.2f}%
+Simulated PD {simulated_final_pd:.2f}%
+Demonstration threshold {DEMO_THRESHOLD:.2f}%
+Demonstration outcome {demo_outcome}
+
+Inputs in this scenario
+- Debt-to-income ratio {slider_dti}%
+- Combined loan-to-value ratio {slider_cltv}%
+- Borrower count {select_borrowers}
+- Example bureau score {loan_data['fico']}
+
+This report documents an illustrative calculation for the thesis demonstration.
 """
-    
-    st.text_area("Generated Adverse Action & Recourse Notice", notice_text, height=360)
+    st.code(notice_text, language=None)
     st.download_button(
-        label="📥 Download Official Adverse Action Notice (.TXT)",
-        data=notice_text,
-        file_name=f"Adverse_Action_Notice_{loan_data['id']}.txt",
-        mime="text/plain"
+        "Download demo report (.txt)", data=notice_text,
+        file_name=f"Demo_Report_{case_id}.txt", mime="text/plain",
     )

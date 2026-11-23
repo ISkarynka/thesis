@@ -1,0 +1,181 @@
+panel,feature_set,method,n_groups,mean_shift_pp
+Random,full,TreeSHAP,1,1.566084862
+Random,full,TreeSHAP,2,1.902177334
+Random,full,TreeSHAP,3,2.050160646
+Random,full,TreeSHAP,4,2.088138342
+Random,full,TreeSHAP,5,2.126841068
+Random,full,TreeSHAP,6,2.219767094
+Random,full,TreeSHAP,7,2.283926725
+Random,full,TreeSHAP,8,2.302655697
+Random,full,TreeSHAP,9,2.307248592
+Random,full,TreeSHAP,10,2.306346655
+Random,full,LIME,1,1.255741715
+Random,full,LIME,2,1.591417909
+Random,full,LIME,3,1.740175724
+Random,full,LIME,4,1.857651353
+Random,full,LIME,5,1.910745859
+Random,full,LIME,6,1.988787055
+Random,full,LIME,7,2.064289093
+Random,full,LIME,8,2.109386444
+Random,full,LIME,9,2.168386698
+Random,full,LIME,10,2.20347929
+Random,full,Random,1,0.2599013448
+Random,full,Random,2,0.476388216
+Random,full,Random,3,0.7077038884
+Random,full,Random,4,0.87762326
+Random,full,Random,5,1.106419563
+Random,full,Random,6,1.24621892
+Random,full,Random,7,1.43452251
+Random,full,Random,8,1.541340709
+Random,full,Random,9,1.628628135
+Random,full,Random,10,1.708363891
+Random,without_fico,TreeSHAP,1,1.048420787
+Random,without_fico,TreeSHAP,2,1.318914294
+Random,without_fico,TreeSHAP,3,1.546650171
+Random,without_fico,TreeSHAP,4,1.642482877
+Random,without_fico,TreeSHAP,5,1.687173605
+Random,without_fico,TreeSHAP,6,1.788871884
+Random,without_fico,TreeSHAP,7,1.791156769
+Random,without_fico,TreeSHAP,8,1.745664716
+Random,without_fico,TreeSHAP,9,1.730852604
+Random,without_fico,TreeSHAP,10,1.705938816
+Random,without_fico,LIME,1,0.6653932929
+Random,without_fico,LIME,2,0.9318180084
+Random,without_fico,LIME,3,1.074124813
+Random,without_fico,LIME,4,1.275081277
+Random,without_fico,LIME,5,1.452863693
+Random,without_fico,LIME,6,1.530973434
+Random,without_fico,LIME,7,1.584065676
+Random,without_fico,LIME,8,1.659963608
+Random,without_fico,LIME,9,1.710228682
+Random,without_fico,LIME,10,1.73661685
+Random,without_fico,Random,1,0.2233761549
+Random,without_fico,Random,2,0.4664155245
+Random,without_fico,Random,3,0.6485937238
+Random,without_fico,Random,4,0.7766154408
+Random,without_fico,Random,5,0.9275054336
+Random,without_fico,Random,6,1.050020933
+Random,without_fico,Random,7,1.143262029
+Random,without_fico,Random,8,1.248655319
+Random,without_fico,Random,9,1.308502793
+Random,without_fico,Random,10,1.401364326
+Random,without_fico_and_selected_proxies,TreeSHAP,1,1.136226058
+Random,without_fico_and_selected_proxies,TreeSHAP,2,1.508592367
+Random,without_fico_and_selected_proxies,TreeSHAP,3,1.628349543
+Random,without_fico_and_selected_proxies,TreeSHAP,4,1.682457924
+Random,without_fico_and_selected_proxies,TreeSHAP,5,1.750660539
+Random,without_fico_and_selected_proxies,TreeSHAP,6,1.72211206
+Random,without_fico_and_selected_proxies,TreeSHAP,7,1.72647965
+Random,without_fico_and_selected_proxies,TreeSHAP,8,1.729674816
+Random,without_fico_and_selected_proxies,TreeSHAP,9,1.732455611
+Random,without_fico_and_selected_proxies,TreeSHAP,10,1.732918978
+Random,without_fico_and_selected_proxies,LIME,1,0.6816897392
+Random,without_fico_and_selected_proxies,LIME,2,1.003418684
+Random,without_fico_and_selected_proxies,LIME,3,1.23475647
+Random,without_fico_and_selected_proxies,LIME,4,1.46430254
+Random,without_fico_and_selected_proxies,LIME,5,1.561096072
+Random,without_fico_and_selected_proxies,LIME,6,1.623455763
+Random,without_fico_and_selected_proxies,LIME,7,1.677425146
+Random,without_fico_and_selected_proxies,LIME,8,1.708508968
+Random,without_fico_and_selected_proxies,LIME,9,1.724773884
+Random,without_fico_and_selected_proxies,LIME,10,1.731343985
+Random,without_fico_and_selected_proxies,Random,1,0.2459362149
+Random,without_fico_and_selected_proxies,Random,2,0.4449578822
+Random,without_fico_and_selected_proxies,Random,3,0.6140469909
+Random,without_fico_and_selected_proxies,Random,4,0.79983145
+Random,without_fico_and_selected_proxies,Random,5,0.9793646336
+Random,without_fico_and_selected_proxies,Random,6,1.090639353
+Random,without_fico_and_selected_proxies,Random,7,1.229294896
+Random,without_fico_and_selected_proxies,Random,8,1.355113268
+Random,without_fico_and_selected_proxies,Random,9,1.516433001
+Random,without_fico_and_selected_proxies,Random,10,1.628335238
+Near 90th percentile,full,TreeSHAP,1,3.913595438
+Near 90th percentile,full,TreeSHAP,2,4.052267075
+Near 90th percentile,full,TreeSHAP,3,4.244258881
+Near 90th percentile,full,TreeSHAP,4,4.334918499
+Near 90th percentile,full,TreeSHAP,5,4.38006258
+Near 90th percentile,full,TreeSHAP,6,4.368314266
+Near 90th percentile,full,TreeSHAP,7,4.361392021
+Near 90th percentile,full,TreeSHAP,8,4.364413738
+Near 90th percentile,full,TreeSHAP,9,4.365584373
+Near 90th percentile,full,TreeSHAP,10,4.369637012
+Near 90th percentile,full,LIME,1,3.617282152
+Near 90th percentile,full,LIME,2,3.968682766
+Near 90th percentile,full,LIME,3,4.026427746
+Near 90th percentile,full,LIME,4,4.101164341
+Near 90th percentile,full,LIME,5,4.181768894
+Near 90th percentile,full,LIME,6,4.230901718
+Near 90th percentile,full,LIME,7,4.269544601
+Near 90th percentile,full,LIME,8,4.297299385
+Near 90th percentile,full,LIME,9,4.327787399
+Near 90th percentile,full,LIME,10,4.35506773
+Near 90th percentile,full,Random,1,0.9259369373
+Near 90th percentile,full,Random,2,1.630222559
+Near 90th percentile,full,Random,3,2.185548306
+Near 90th percentile,full,Random,4,2.604447126
+Near 90th percentile,full,Random,5,2.96422863
+Near 90th percentile,full,Random,6,3.26378274
+Near 90th percentile,full,Random,7,3.440253496
+Near 90th percentile,full,Random,8,3.631798983
+Near 90th percentile,full,Random,9,3.852955341
+Near 90th percentile,full,Random,10,3.96474123
+Near 90th percentile,without_fico,TreeSHAP,1,1.592256904
+Near 90th percentile,without_fico,TreeSHAP,2,1.918519258
+Near 90th percentile,without_fico,TreeSHAP,3,1.995841622
+Near 90th percentile,without_fico,TreeSHAP,4,2.178590059
+Near 90th percentile,without_fico,TreeSHAP,5,2.205445051
+Near 90th percentile,without_fico,TreeSHAP,6,2.205538988
+Near 90th percentile,without_fico,TreeSHAP,7,2.225108862
+Near 90th percentile,without_fico,TreeSHAP,8,2.235884905
+Near 90th percentile,without_fico,TreeSHAP,9,2.237133026
+Near 90th percentile,without_fico,TreeSHAP,10,2.247359276
+Near 90th percentile,without_fico,LIME,1,1.287679195
+Near 90th percentile,without_fico,LIME,2,1.515402079
+Near 90th percentile,without_fico,LIME,3,1.780439496
+Near 90th percentile,without_fico,LIME,4,1.894190669
+Near 90th percentile,without_fico,LIME,5,2.032543898
+Near 90th percentile,without_fico,LIME,6,2.075619459
+Near 90th percentile,without_fico,LIME,7,2.136255026
+Near 90th percentile,without_fico,LIME,8,2.185450792
+Near 90th percentile,without_fico,LIME,9,2.236075401
+Near 90th percentile,without_fico,LIME,10,2.254778862
+Near 90th percentile,without_fico,Random,1,0.4327571392
+Near 90th percentile,without_fico,Random,2,0.7075224519
+Near 90th percentile,without_fico,Random,3,1.006174445
+Near 90th percentile,without_fico,Random,4,1.226740479
+Near 90th percentile,without_fico,Random,5,1.431419253
+Near 90th percentile,without_fico,Random,6,1.584249377
+Near 90th percentile,without_fico,Random,7,1.706134319
+Near 90th percentile,without_fico,Random,8,1.841537714
+Near 90th percentile,without_fico,Random,9,1.90387857
+Near 90th percentile,without_fico,Random,10,2.017020226
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,1,1.765164495
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,2,1.927112103
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,3,2.147190571
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,4,2.149479866
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,5,2.15265131
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,6,2.159327507
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,7,2.172973156
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,8,2.178715229
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,9,2.186195612
+Near 90th percentile,without_fico_and_selected_proxies,TreeSHAP,10,2.187024593
+Near 90th percentile,without_fico_and_selected_proxies,LIME,1,1.225759506
+Near 90th percentile,without_fico_and_selected_proxies,LIME,2,1.500419497
+Near 90th percentile,without_fico_and_selected_proxies,LIME,3,1.743527174
+Near 90th percentile,without_fico_and_selected_proxies,LIME,4,1.919362187
+Near 90th percentile,without_fico_and_selected_proxies,LIME,5,2.031895161
+Near 90th percentile,without_fico_and_selected_proxies,LIME,6,2.120408058
+Near 90th percentile,without_fico_and_selected_proxies,LIME,7,2.155170918
+Near 90th percentile,without_fico_and_selected_proxies,LIME,8,2.169608831
+Near 90th percentile,without_fico_and_selected_proxies,LIME,9,2.175877094
+Near 90th percentile,without_fico_and_selected_proxies,LIME,10,2.185496807
+Near 90th percentile,without_fico_and_selected_proxies,Random,1,0.4669733942
+Near 90th percentile,without_fico_and_selected_proxies,Random,2,0.834702909
+Near 90th percentile,without_fico_and_selected_proxies,Random,3,1.19897747
+Near 90th percentile,without_fico_and_selected_proxies,Random,4,1.441108465
+Near 90th percentile,without_fico_and_selected_proxies,Random,5,1.611001015
+Near 90th percentile,without_fico_and_selected_proxies,Random,6,1.798851252
+Near 90th percentile,without_fico_and_selected_proxies,Random,7,1.914984703
+Near 90th percentile,without_fico_and_selected_proxies,Random,8,2.029014349
+Near 90th percentile,without_fico_and_selected_proxies,Random,9,2.058186769
+Near 90th percentile,without_fico_and_selected_proxies,Random,10,2.122478962

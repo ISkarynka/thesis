@@ -1,0 +1,7 @@
+feature_set,model,roc_auc,brier,n_test
+full,Logistic Regression,0.8228022097,0.02216525765,12448
+full,XGBoost,0.8209860995,0.02207225002,12448
+without_fico,Logistic Regression,0.7250661412,0.02284396262,12448
+without_fico,XGBoost,0.7379893644,0.02279802039,12448
+without_fico_and_selected_proxies,Logistic Regression,0.7123504415,0.02286212404,12448
+without_fico_and_selected_proxies,XGBoost,0.7304489231,0.02281668782,12448
