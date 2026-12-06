@@ -67,6 +67,14 @@ class DatabaseTests(unittest.TestCase):
                     (999, "XGBoost", 0.8, 0.02, 25),
                 )
 
+    def test_application_database_connection_is_read_only(self):
+        with patch.object(results, "DATABASE_PATH", self.database):
+            with closing(results.connect_results()) as connection:
+                self.assertEqual(connection.execute("SELECT COUNT(*) FROM model_metrics").fetchone(), (6,))
+                with self.assertRaises(sqlite3.OperationalError) as failure:
+                    connection.execute("CREATE TABLE write_test (id INTEGER)")
+                self.assertEqual(failure.exception.sqlite_errorcode, sqlite3.SQLITE_READONLY)
+
     def test_failed_import_preserves_existing_database(self):
         data = self.folder / "invalid_data"
         shutil.copytree(DATA_DIR, data)

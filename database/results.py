@@ -17,10 +17,14 @@ class EvaluationResults:
     curves: pd.DataFrame
 
 
-def load_results(feature_set):
-    # URI mode=ro prevents an accidental write or creation of an empty database.
+def connect_results():
+    # URI mode=ro protects the distributed result snapshot.
     uri = f"{DATABASE_PATH.resolve().as_uri()}?mode=ro"
-    with closing(sqlite3.connect(uri, uri=True)) as connection:
+    return sqlite3.connect(uri, uri=True)
+
+
+def load_results(feature_set):
+    with closing(connect_results()) as connection:
         feature = connection.execute(
             """SELECT f.feature_set_id
                FROM feature_sets AS f

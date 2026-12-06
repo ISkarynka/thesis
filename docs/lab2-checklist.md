@@ -1,14 +1,19 @@
 # FinTech Lab II submission checklist
 
-This tracks the assignment brief supplied for the final demonstration. Course materials already produced include a project proposal, a technical feasibility report, an architecture diagram and a data-layer package. The current implementation is the local CredSupervise dashboard.
+This checklist follows the final demonstration brief for the local CredSupervise application.
 
-| Assignment | Verified or available | Remaining work |
-| --- | --- | --- |
-| Data layer | Original schema reused, dashboard schema and ER diagram documented, populated SQLite database queried by the app | Prepare the files for the final submission |
-| UI and interaction design | Five implemented screens and a complete scenario flow | Deliver wireframes and a user flow diagram. Document the internal Python interface if required. The dashboard uses direct local calls |
-| MVP v1 | Local app runs, SQLite loads evaluation results, and a complete scenario can be exported | Confirm any separate v1 submission or release format required by the course |
-| Functional application v2 | Model comparison, XAI results, scenario controls, validation and database error handling are implemented | Review remaining functionality against the full requirements before marking v2 complete |
-| Testing, security and performance | Automated data-layer and app checks, read-only database access, bounded controls and a verified local browser walkthrough | Compile the separate report with evidence, timings and remaining security risks |
-| Deployment | Dependencies, database initialisation and local running instructions in README | Check the course delivery format and prepare deployment files if required |
-| Final repository | Working code, database files, tests, documentation and requirements | Assemble the requested folder structure, screenshots and final_report.pdf |
-| Final demonstration | The presentation can show the architecture, experiment results and workflow | Rehearse the same revision of the app used in the slides |
+| Assignment | Submission evidence |
+| --- | --- |
+| System architecture | [Architecture diagram and component responsibilities](architecture.md) |
+| Data layer | [ER diagram and design](data-layer.md), [SQL schema](../database/01_schema.sql), [evaluation tables](../database/02_evaluation_schema.sql), [implemented SQLite database](../database/credsupervise.sqlite3) and [initializer](../database/init_db.py) |
+| UI and interaction design | [Five wireframes](ui-wireframes.pdf), [user flow](user-flow.md) and [local interface spec](interfaces.md) |
+| Working MVP Version 1 | [First SQLite dashboard revision](https://github.com/ISkarynka/thesis/tree/2795c0f2f4ffa310d1d776a06a423269a88b6d62), including one complete export workflow |
+| Functional application Version 2 | [Streamlit dashboard](../source/dashboard.py), [validated scenario logic](../source/scenario.py), [database queries](../database/results.py) and [screenshots](../screenshots/README.md) |
+| Testing, security and performance | [Automated tests](../tests), [evaluation report](testing-security-performance.pdf) and [validation evidence](validation-evidence.md) |
+| Deployment | [Installation and usage](../README.md), [pinned dependencies](../requirements.txt) and [local launch and database setup](../deployment/README.md) |
+| Final repository | This branch's application, data layer, tests, documents, deployment and screenshots, with [final_report.pdf](../final_report.pdf) at the root |
+| Final demonstration | English presentation and a runnable local demo of the same application version |
+
+## Shared deployment and research extensions
+
+Authentication, role-based access, live model inference, experiment history and validation on later loan vintages remain future work.

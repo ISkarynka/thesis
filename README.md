@@ -1,51 +1,58 @@
 # CredSupervise
 
-CredSupervise is a local FinTech Lab II dashboard for reviewing credit-risk models and their explanations. It compares logistic regression and XGBoost on the Freddie Mac 2023 sample. The dashboard displays model performance, TreeSHAP feature importance, and TreeSHAP versus LIME evaluation results. Its built-in mortgage scenarios use an illustrative formula and support a text report download.
+CredSupervise is a local FinTech Lab II dashboard for reviewing credit-risk models and explanations. Its primary users are credit-risk analysts and model validators. It compares logistic regression and XGBoost on the Freddie Mac 2023 sample. Reviewers can inspect feature importance, compare TreeSHAP with LIME and work through a preset mortgage scenario with a text report.
 
-## Architecture
+## Architecture and data
 
-The research notebook trains and evaluates the models offline and exports four aggregate CSV files. The database initializer imports those exports into SQLite. Streamlit queries the selected feature set through the Python database module and visualises the results with Plotly.
+The research notebook trains and evaluates the models offline and exports four aggregate CSV files. The initializer imports the exports into SQLite. The Streamlit dashboard queries the selected feature set through a read-only Python database connection and displays it with Plotly. The illustrative scenario uses its own calculation module.
 
-See the [data model and ER diagram](docs/data-layer.md) and the [submission checklist](docs/lab2-checklist.md).
+- [System architecture](docs/architecture.md)
+- [Data model and ER diagram](docs/data-layer.md)
+- [Wireframes](docs/ui-wireframes.pdf) and [user flow](docs/user-flow.md)
+- [In-process interface specification](docs/interfaces.md)
 
 ## Local installation and deployment
 
-The demo was verified with Python 3.12. To build the database from SQL, use Python linked to SQLite 3.37 or newer for STRICT tables.
+The demo and automated tests use Python 3.12. To regenerate the schema, use Python linked to SQLite 3.37 or newer for STRICT tables.
 
 ~~~bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m streamlit run app.py --server.address 127.0.0.1
+python -m deployment.run
 ~~~
 
-Open http://127.0.0.1:8501. On Windows, activate the environment with .venv\Scripts\Activate.ps1 from PowerShell. All dashboard reads use the bundled local database. Keep the database in its repository location.
+Open http://127.0.0.1:8501. On Windows, use .venv\Scripts\Activate.ps1 from PowerShell to activate the environment. The launcher binds to the loopback address. See [deployment instructions](deployment/README.md) for the port setting, health check and troubleshooting.
 
 ## Database initialisation
 
-A populated database is included at database/credsupervise.sqlite3. The initializer regenerates it from the supplied aggregate exports.
+The repository includes database/credsupervise.sqlite3. Run the initializer to build a fresh snapshot from the four aggregate CSVs.
 
 ~~~bash
 python -m database.init_db
 ~~~
 
-The initializer validates the CSV headers, the result sets, SQLite integrity and foreign keys before replacing the generated snapshot. Use --data-dir and --output to build an independent copy. Regenerating the CSV outputs themselves requires the separate Freddie Mac sample files and the ML dependencies used in thesis2.ipynb.
+The initializer validates the CSV headers, result coverage, SQLite integrity and foreign keys before replacing the generated snapshot. Use --data-dir and --output to build an independent copy. Regenerating the CSV outputs from thesis2.ipynb requires the separate Freddie Mac sample files and the notebook's ML dependencies.
 
-## Usage
+## Use the demo
 
 1. Open **Model results** and choose a feature set in the sidebar.
 2. Open **SHAP vs. LIME** and switch between the two held-out loan panels.
 3. In **Demo simulator**, apply the preset changes on the restructuring case.
-4. Open **Demo report** to download the illustrative scenario and its inputs.
+4. Open **Demo report** to download the illustrative calculation and its inputs.
 
-## Tests
+See the [verified screens](screenshots/README.md). The [first runnable SQLite version](https://github.com/ISkarynka/thesis/tree/2795c0f2f4ffa310d1d776a06a423269a88b6d62) is Version 1. This submission contains Version 2.
+
+## Verify the application
 
 ~~~bash
 python -m unittest discover -s tests -v
 ~~~
 
-The tests compare SQLite queries with the notebook exports, check database constraints and validate the Streamlit workflow and missing-database message. They use temporary databases.
+The tests cover scenario inputs and outputs, SQLite constraints, data parity with the notebook exports, the dashboard workflow and missing-database errors. See the [testing, security and performance report](docs/testing-security-performance.pdf) for results and browser evidence.
 
-## Limitations
+## Scope and limitations
 
-The dashboard uses one exported experiment snapshot. The scenario calculator uses an illustrative formula. Authentication, live model inference, user-managed loan records and a shared deployment are planned for later versions.
+SQLite contains one aggregate experiment snapshot. The mortgage examples use preset inputs and an illustrative formula. Live scoring, research run history and an authenticated shared deployment are future work.
+
+See the [final report](final_report.pdf) and the [submission checklist](docs/lab2-checklist.md).
