@@ -1,11 +1,14 @@
 """CredSupervise thesis dashboard and illustrative loan scenarios."""
 
-from pathlib import Path
+import sqlite3
 
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+
+from database import EVALUATION_PANELS, FEATURE_SETS
+from database.results import load_results
 
 
 st.set_page_config(
@@ -15,12 +18,6 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-DATA_DIR = Path(__file__).resolve().parent / "data"
-FEATURE_SETS = {
-    "full": "Full feature set",
-    "without_fico": "Without Classic FICO",
-    "without_fico_and_selected_proxies": "Without Classic FICO and selected proxies",
-}
 METHOD_COLORS = {
     "TreeSHAP": "#0284c7",
     "LIME": "#ea580c",
@@ -62,18 +59,9 @@ def reset_demo():
     set_demo_inputs(case["dti"], case["cltv"], case["borrowers"])
 
 
-try:
-    model_metrics = pd.read_csv(DATA_DIR / "freddie_model_metrics.csv")
-    xai_summary = pd.read_csv(DATA_DIR / "freddie_xai_summary.csv")
-    deletion_curves = pd.read_csv(DATA_DIR / "freddie_deletion_curves.csv")
-    shap_importance = pd.read_csv(DATA_DIR / "freddie_shap_importance.csv")
-except (OSError, pd.errors.ParserError, pd.errors.EmptyDataError):
-    st.error("The Freddie Mac result files are unavailable. Run thesis2.ipynb to regenerate the CSV files in data/.")
-    st.stop()
-
-
 with st.sidebar:
     st.header("Freddie Mac experiment")
+    st.caption("Results source: SQLite")
     feature_set = st.selectbox(
         "Feature set", list(FEATURE_SETS), format_func=FEATURE_SETS.get, key="feature_set",
     )
@@ -100,6 +88,13 @@ with st.sidebar:
     preset_col.button(
         "Apply example changes", key="demo_preset", on_click=set_demo_inputs, args=(35, 80, 2),
     )
+
+
+try:
+    evaluation = load_results(feature_set)
+except (sqlite3.Error, pd.errors.DatabaseError, ValueError):
+    st.error("The SQLite results are unavailable. Run `python -m database.init_db` to rebuild the database.")
+    st.stop()
 
 
 dti_delta = loan_data["dti"] - slider_dti
@@ -173,9 +168,8 @@ with tab_recourse:
 
 with tab_models:
     st.subheader(FEATURE_SETS[feature_set])
-    scores = model_metrics.loc[model_metrics["feature_set"] == feature_set]
     st.dataframe(
-        scores[["model", "roc_auc", "brier", "n_test"]],
+        evaluation.models,
         column_config={
             "model": "Model",
             "roc_auc": st.column_config.NumberColumn("ROC-AUC", format="%.4f"),
@@ -185,8 +179,7 @@ with tab_models:
         hide_index=True,
     )
 
-    importance = shap_importance.loc[shap_importance["feature_set"] == feature_set]
-    top_features = importance.nlargest(10, "importance_pct").sort_values("importance_pct")
+    top_features = evaluation.importance.sort_values("importance_pct")
     bar = px.bar(
         top_features, x="importance_pct", y="feature", orientation="h",
         title="Top XGBoost features by TreeSHAP importance",
@@ -199,18 +192,11 @@ with tab_models:
 
 with tab_xai:
     panel = st.selectbox(
-        "Evaluation panel", ["Random", "Near 90th percentile"], key="evaluation_panel",
-        format_func={
-            "Random": "Random test loans",
-            "Near 90th percentile": "Near the full model's 90th percentile of predicted risk",
-        }.get,
+        "Evaluation panel", list(EVALUATION_PANELS), key="evaluation_panel",
+        format_func=EVALUATION_PANELS.get,
     )
-    summary = xai_summary.loc[
-        (xai_summary["feature_set"] == feature_set) & (xai_summary["panel"] == panel)
-    ].iloc[0]
-    curve = deletion_curves.loc[
-        (deletion_curves["feature_set"] == feature_set) & (deletion_curves["panel"] == panel)
-    ].sort_values("n_groups")
+    summary = evaluation.summaries.loc[evaluation.summaries["panel"] == panel].iloc[0]
+    curve = evaluation.curves.loc[evaluation.curves["panel"] == panel]
     st.caption(
         f"{summary['n_loans']:,} held-out loans. Groups are replaced with values from "
         "training loans in the same origination quarter."
